@@ -1,0 +1,260 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SYSTEM_ADMIN
+  HR_ADMIN
+  DEPARTMENT_HEAD
+  EMPLOYEE
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum GrowthPlanStatus {
+  PENDING_CONFIRMATION
+  CONFIRMED
+  RECEIVED
+  ARCHIVED
+}
+
+enum ReviewStatus {
+  PENDING
+  COMPLETED
+}
+
+enum TrainingStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum CandidateStatus {
+  OBSERVING
+  APPROVED
+  ARCHIVED
+}
+
+enum TaskStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum FeedbackType {
+  POSITIVE
+  IMPROVEMENT
+}
+
+model User {
+  id             Int           @id @default(autoincrement()) @map("id")
+  username       String        @unique
+  name           String
+  email          String?       @unique
+  phone          String?
+  passwordHash   String        @map("password_hash")
+  role           UserRole      @default(EMPLOYEE)
+  status         UserStatus    @default(ACTIVE)
+  avatarUrl      String?       @map("avatar_url")
+  departmentId   Int?          @map("department_id")
+  lastLoginAt    DateTime?     @map("last_login_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  department     Department?   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  employee       Employee?     @relation("UserEmployee")
+  confirmedGrowthPlans Employee[] @relation("PlanConfirmedBy")
+  leadDepartments Department[] @relation("DepartmentManager")
+  reviewedReviews PerformanceReview[] @relation("ReviewReviewer")
+  createdTrainings TrainingRecord[] @relation("TrainingCreator")
+  reviewedCandidates PromotionCandidate[] @relation("CandidateReviewer")
+  assignedTasks   GoalTask[] @relation("TaskAssigner")
+  sourceFeedbacks FeedbackLog[] @relation("FeedbackSource")
+  auditLogs       AuditLog[]    @relation("AuditActor")
+
+  @@map("users")
+}
+
+model Department {
+  id            Int          @id @default(autoincrement()) @map("id")
+  name          String       @unique
+  code          String?      @unique
+  managerUserId Int?         @map("manager_user_id")
+  parentId      Int?         @map("parent_id")
+  description   String?
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  manager       User?        @relation("DepartmentManager", fields: [managerUserId], references: [id], onDelete: SetNull)
+  parent        Department?  @relation("DepartmentTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children      Department[] @relation("DepartmentTree")
+  users         User[]
+  employees     Employee[]
+  candidates    PromotionCandidate[]
+
+  @@index([managerUserId])
+  @@map("departments")
+}
+
+model Employee {
+  id                Int              @id @default(autoincrement()) @map("id")
+  userId            Int?             @unique @map("user_id")
+  employeeNo        String           @unique @map("employee_no")
+  name              String
+  departmentId      Int              @map("department_id")
+  position          String
+  status            String           @default("ACTIVE")
+  hireDate          DateTime?        @map("hire_date")
+  growthPlanStatus  GrowthPlanStatus  @default(PENDING_CONFIRMATION) @map("growth_plan_status")
+  growthPlan        String           @default("") @map("growth_plan")
+  planConfirmedById Int?             @map("plan_confirmed_by_id")
+  planConfirmedAt   DateTime?        @map("plan_confirmed_at")
+  planReceivedAt    DateTime?        @map("plan_received_at")
+  capabilityTags    Json?            @map("capability_tags")
+  performanceSummary String?         @map("performance_summary")
+  trainingHours     Int              @default(0) @map("training_hours")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+
+  user              User?            @relation("UserEmployee", fields: [userId], references: [id], onDelete: SetNull)
+  department        Department       @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  planConfirmedBy   User?            @relation("PlanConfirmedBy", fields: [planConfirmedById], references: [id], onDelete: SetNull)
+  reviews           PerformanceReview[]
+  trainings         TrainingRecord[]
+  promotionCandidate PromotionCandidate?
+  feedbackLogs      FeedbackLog[]
+  goalTasks         GoalTask[]
+
+  @@index([departmentId])
+  @@map("employees")
+}
+
+model PerformanceReview {
+  id             Int          @id @default(autoincrement()) @map("id")
+  employeeId     Int          @map("employee_id")
+  reviewerId     Int          @map("reviewer_id")
+  reviewMonth    String       @map("review_month")
+  score          Float
+  dimensionScores Json?       @map("dimension_scores")
+  status         ReviewStatus @default(PENDING)
+  suggestion     String?
+  reviewDate     DateTime?    @map("review_date")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  employee       Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  reviewer       User         @relation("ReviewReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([employeeId])
+  @@index([reviewerId])
+  @@map("performance_reviews")
+}
+
+model TrainingRecord {
+  id             Int            @id @default(autoincrement()) @map("id")
+  employeeId     Int            @map("employee_id")
+  title          String
+  provider       String
+  status         TrainingStatus @default(IN_PROGRESS)
+  score          Float?
+  hours          Int            @default(0)
+  completedAt    DateTime?      @map("completed_at")
+  resultSummary  String?        @map("result_summary")
+  certificateNo  String?        @map("certificate_no")
+  createdById    Int?           @map("created_by_id")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  employee       Employee       @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  createdBy      User?          @relation("TrainingCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([employeeId])
+  @@map("training_records")
+}
+
+model PromotionCandidate {
+  id                Int             @id @default(autoincrement()) @map("id")
+  employeeId        Int             @unique @map("employee_id")
+  departmentId      Int             @map("department_id")
+  status            CandidateStatus @default(OBSERVING)
+  observedSince     DateTime        @map("observed_since")
+  reviewedById      Int?            @map("reviewed_by_id")
+  observationReason String          @map("observation_reason")
+  capabilityTags    Json?           @map("capability_tags")
+  suggestion        String?
+  archivedAt        DateTime?       @map("archived_at")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  employee          Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  department        Department      @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  reviewedBy        User?           @relation("CandidateReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([departmentId])
+  @@map("promotion_candidates")
+}
+
+model FeedbackLog {
+  id              Int           @id @default(autoincrement()) @map("id")
+  employeeId      Int           @map("employee_id")
+  sourceUserId    Int?          @map("source_user_id")
+  type            FeedbackType
+  content         String
+  followUpAction  String?       @map("follow_up_action")
+  isRead          Boolean       @default(false) @map("is_read")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  employee        Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  source          User?         @relation("FeedbackSource", fields: [sourceUserId], references: [id], onDelete: SetNull)
+
+  @@index([employeeId])
+  @@map("feedback_logs")
+}
+
+model GoalTask {
+  id             Int          @id @default(autoincrement()) @map("id")
+  employeeId     Int          @map("employee_id")
+  assignedById   Int?         @map("assigned_by_id")
+  title          String
+  category       String
+  priority       String
+  progress       Int          @default(0)
+  status         TaskStatus   @default(NOT_STARTED)
+  dueDate        DateTime?    @map("due_date")
+  completedAt    DateTime?    @map("completed_at")
+  description    String?
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  employee       Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  assignedBy     User?        @relation("TaskAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@index([employeeId])
+  @@map("goal_tasks")
+}
+
+model AuditLog {
+  id             Int       @id @default(autoincrement()) @map("id")
+  actorUserId    Int?      @map("actor_user_id")
+  entityType     String    @map("entity_type")
+  entityId       Int?      @map("entity_id")
+  action         String
+  beforeSnapshot Json?     @map("before_snapshot")
+  afterSnapshot  Json?     @map("after_snapshot")
+  message        String
+  signature      String?
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  actor          User?     @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@map("hr_audit_logs")
+}

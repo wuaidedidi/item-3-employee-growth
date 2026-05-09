@@ -1,0 +1,46 @@
+:root {
+  color: #24352f;
+  background: #edf3ef;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  background:
+    linear-gradient(135deg, rgba(23, 107, 87, 0.08), rgba(54, 112, 151, 0.08)),
+    radial-gradient(circle at 8% 8%, rgba(31, 143, 111, 0.14), transparent 30%),
+    #edf3ef;
+}
+
+button,
+input,
+textarea {
+  font-family: inherit;
+}
+
+.ant-table-thead > tr > th {
+  white-space: nowrap;
+}
+
+.ant-select-selector {
+  padding-right: 34px !important;
+}
+
+.ant-select-arrow {
+  right: 14px !important;
+}
+
