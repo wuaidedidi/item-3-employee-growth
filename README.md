@@ -34,12 +34,11 @@
 ```mermaid
 flowchart LR
   User[企业用户] --> Web[React + Ant Design 后台]
-  Web --> Nginx[Nginx 静态服务与 API 代理]
-  Nginx --> API[NestJS API]
+  Web --> API[NestJS 静态资源与 API 服务]
   API --> Auth[JWT 鉴权与角色权限]
   API --> Service[成长档案/绩效/培训/晋升业务服务]
   Service --> Prisma[Prisma ORM]
-  Prisma --> MySQL[(MySQL 8 utf8mb4)]
+  Prisma --> SQLite[(SQLite app.db)]
 ```
 
 核心模块职责：
@@ -146,11 +145,11 @@ erDiagram
 
 关键实现路径：
 
-1. 数据建模：围绕员工、部门、绩效、培训、晋升、反馈和目标建立 MySQL + Prisma 关系模型。
+1. 数据建模：围绕员工、部门、绩效、培训、晋升、反馈和目标建立 SQLite + Prisma 关系模型。
 2. 认证授权：实现 JWT 登录、角色识别、路由守卫、菜单权限和统一错误响应。
 3. 业务闭环：实现 HR 建档、主管确认、员工接收、周期评分、培训成果回写、晋升观察归档。
 4. 前端交互：用 Ant Design 搭建后台壳体、表格、抽屉表单、Toast 反馈和响应式布局。
-5. 容器交付：前端、后端和数据库全部放入 Docker Compose，支持一键启动。
+5. 容器交付：前端构建产物由 NestJS 服务托管，SQLite 数据库随单个 Dockerfile 一起启动。
 
 ## 📁 Project Structure
 
